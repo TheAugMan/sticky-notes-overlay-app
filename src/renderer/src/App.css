@@ -1,0 +1,16 @@
+.app-container {
+  width: 100vw;
+  height: 100vh;
+  background: transparent; /* Critical: maintain transparency */
+  display: flex;
+  flex-direction: column;
+  pointer-events: none; /* Allow click-through by default */
+}
+
+.content-area {
+  flex: 1;
+  padding: 20px;
+  pointer-events: none;
+}
+
+/* Welcome message styles removed - no longer needed */
