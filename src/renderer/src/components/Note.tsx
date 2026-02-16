@@ -12,6 +12,7 @@ export interface NoteData {
   width: number
   height: number
   color: string
+  isPinned?: boolean
 }
 
 interface NoteProps {
@@ -20,24 +21,90 @@ interface NoteProps {
   onDelete: (id: string) => void
   onHoverChange: (isHovering: boolean) => void
   isSearchMatch?: boolean
+  primaryDisplayBottom: number
 }
 
-function Note({ note, onUpdate, onDelete, onHoverChange, isSearchMatch = true }: NoteProps) {
+function Note({ note, onUpdate, onDelete, onHoverChange, isSearchMatch = true, primaryDisplayBottom }: NoteProps) {
   const [isDragging, setIsDragging] = useState(false)
   const [isResizing, setIsResizing] = useState(false)
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
+  const [isFalling, setIsFalling] = useState(false)
   const noteRef = useRef<HTMLDivElement>(null)
+  const fallingIntervalRef = useRef<NodeJS.Timeout | null>(null)
 
   // Handle color change
   const handleColorChange = (color: string) => {
     onUpdate(note.id, { color })
   }
 
+  // Toggle pin state
+  const handleTogglePin = () => {
+    const newPinnedState = !note.isPinned
+
+    if (!newPinnedState) {
+      // Unpinned - start falling animation
+      setIsFalling(true)
+      let velocity = 0
+      let currentY = note.y
+      const gravity = 0.8
+      const maxVelocity = 15
+      const bottomLimit = primaryDisplayBottom
+
+      fallingIntervalRef.current = setInterval(() => {
+        velocity = Math.min(velocity + gravity, maxVelocity)
+        currentY += velocity
+
+        // Update position
+        onUpdate(note.id, { y: currentY })
+
+        // Check if note reached bottom of screen
+        if (currentY >= bottomLimit) {
+          if (fallingIntervalRef.current) {
+            clearInterval(fallingIntervalRef.current)
+            fallingIntervalRef.current = null
+          }
+          setIsFalling(false)
+          // Delete note after falling
+          setTimeout(() => {
+            onDelete(note.id)
+          }, 200)
+        }
+      }, 16) // ~60fps
+    } else {
+      // Stop falling if being re-pinned
+      if (fallingIntervalRef.current) {
+        clearInterval(fallingIntervalRef.current)
+        fallingIntervalRef.current = null
+      }
+      setIsFalling(false)
+    }
+
+    onUpdate(note.id, { isPinned: newPinnedState })
+  }
+
+  // Cleanup falling interval on unmount
+  useEffect(() => {
+    return () => {
+      if (fallingIntervalRef.current) {
+        clearInterval(fallingIntervalRef.current)
+      }
+    }
+  }, [])
+
   // Handle drag start
   const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('.note-delete, .note-resize, .rich-text-editor, .color-picker')) return
+    if ((e.target as HTMLElement).closest('.note-pin, .note-resize, .rich-text-editor, .color-picker')) {
+      return
+    }
+
+    // Don't allow dragging if falling or unpinned
+    if (isFalling || !note.isPinned) {
+      return
+    }
 
     setIsDragging(true)
+
+    // Calculate offset between mouse and note's current position
     setDragOffset({
       x: e.clientX - note.x,
       y: e.clientY - note.y
@@ -111,11 +178,11 @@ function Note({ note, onUpdate, onDelete, onHoverChange, isSearchMatch = true }:
           onColorChange={handleColorChange}
         />
         <button
-          className="note-delete"
-          onClick={() => onDelete(note.id)}
-          title="Delete note"
+          className={`note-pin ${note.isPinned === false ? 'unpinned' : 'pinned'}`}
+          onClick={handleTogglePin}
+          title={note.isPinned === false ? 'Pin note' : 'Unpin note (note will fall)'}
         >
-          ×
+          {note.isPinned === false ? '📌' : '📍'}
         </button>
       </div>
 

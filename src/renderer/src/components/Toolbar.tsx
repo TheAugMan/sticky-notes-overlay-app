@@ -10,12 +10,46 @@ interface ToolbarProps {
   matchCount?: number
   onExport: () => void
   onImport: () => void
+  onDeleteAll?: () => void
+  onResetPositions?: () => void
+  onShowHistory?: () => void
   searchInputRef?: React.MutableRefObject<HTMLInputElement | null>
 }
 
-function Toolbar({ onNewNote, onQuit, onHoverChange, searchQuery, onSearchChange, matchCount, onExport, onImport, searchInputRef }: ToolbarProps) {
+function Toolbar({ onNewNote, onQuit, onHoverChange, searchQuery, onSearchChange, matchCount, onExport, onImport, onDeleteAll, onResetPositions, onShowHistory, searchInputRef }: ToolbarProps) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showBackupMenu, setShowBackupMenu] = useState(false)
+  const [toolbarStyle, setToolbarStyle] = useState<React.CSSProperties>({})
+
+  // Position toolbar on primary display
+  useEffect(() => {
+    const positionToolbar = async () => {
+      const primaryDisplay = await window.electronAPI.getPrimaryDisplay()
+      const totalBounds = await window.electronAPI.getTotalBounds()
+
+      // Calculate position: 20px from right edge of primary display
+      // Window starts at totalBounds.x in screen coords
+      // Primary display starts at primaryDisplay.bounds.x in screen coords
+      // Convert to window-relative coordinates
+      const primaryRightInWindow = (primaryDisplay.bounds.x - totalBounds.x) + primaryDisplay.bounds.width - 60
+
+      setToolbarStyle({
+        position: 'fixed',
+        top: '20px',
+        left: `${primaryRightInWindow}px`,
+        right: 'auto'
+      })
+    }
+
+    positionToolbar()
+
+    // Re-position when display configuration changes
+    const cleanup = window.electronAPI.onDisplayChanged(() => {
+      positionToolbar()
+    })
+
+    return cleanup
+  }, [])
 
   // Handle Escape key to collapse toolbar
   useEffect(() => {
@@ -58,6 +92,20 @@ function Toolbar({ onNewNote, onQuit, onHoverChange, searchQuery, onSearchChange
     onImport()
   }
 
+  const handleDeleteAll = () => {
+    if (onDeleteAll && window.confirm('Delete all notes? This cannot be undone.')) {
+      setShowBackupMenu(false)
+      onDeleteAll()
+    }
+  }
+
+  const handleResetPositions = () => {
+    if (onResetPositions) {
+      setShowBackupMenu(false)
+      onResetPositions()
+    }
+  }
+
   const toggleBackupMenu = () => {
     setShowBackupMenu(!showBackupMenu)
   }
@@ -65,6 +113,7 @@ function Toolbar({ onNewNote, onQuit, onHoverChange, searchQuery, onSearchChange
   return (
     <div
       className={`toolbar-container ${isExpanded ? 'expanded' : ''}`}
+      style={toolbarStyle}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -109,6 +158,16 @@ function Toolbar({ onNewNote, onQuit, onHoverChange, searchQuery, onSearchChange
           + New
         </button>
 
+        {onShowHistory && (
+          <button
+            className="history-btn"
+            onClick={onShowHistory}
+            title="View note history"
+          >
+            📜
+          </button>
+        )}
+
         <div className="backup-menu-container">
           <button
             className="backup-btn"
@@ -133,6 +192,25 @@ function Toolbar({ onNewNote, onQuit, onHoverChange, searchQuery, onSearchChange
               >
                 Import Notes
               </button>
+              {onResetPositions && (
+                <button
+                  className="backup-dropdown-item"
+                  onClick={handleResetPositions}
+                  title="Move all notes to main display"
+                >
+                  Reset Positions
+                </button>
+              )}
+              {onDeleteAll && (
+                <button
+                  className="backup-dropdown-item"
+                  onClick={handleDeleteAll}
+                  title="Delete all notes"
+                  style={{ color: '#ff3b30' }}
+                >
+                  Delete All Notes
+                </button>
+              )}
             </div>
           )}
         </div>

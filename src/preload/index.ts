@@ -10,6 +10,14 @@ export interface NoteData {
   color: string
 }
 
+export interface NoteHistoryEntry {
+  id: string
+  noteId: string
+  action: 'created' | 'updated' | 'deleted'
+  timestamp: number
+  snapshot: NoteData
+}
+
 export interface LoadResult {
   success: boolean
   data: NoteData[]
@@ -17,6 +25,17 @@ export interface LoadResult {
 }
 
 export interface SaveResult {
+  success: boolean
+  error?: string
+}
+
+export interface HistoryLoadResult {
+  success: boolean
+  data: NoteHistoryEntry[]
+  error?: string
+}
+
+export interface HistorySaveResult {
   success: boolean
   error?: string
 }
@@ -63,6 +82,7 @@ export interface ElectronAPI {
 
   // Multi-monitor display operations
   getAllDisplays: () => Promise<DisplayInfo[]>
+  getPrimaryDisplay: () => Promise<DisplayInfo>
   getTotalBounds: () => Promise<TotalBounds>
   clampPosition: (x: number, y: number, width: number, height: number) => Promise<{ x: number; y: number }>
 
@@ -80,6 +100,10 @@ export interface ElectronAPI {
   // Note backup operations
   exportNotes: (notes: unknown) => Promise<ExportResult>
   importNotes: () => Promise<ImportResult>
+
+  // Note history operations
+  loadHistory: () => Promise<HistoryLoadResult>
+  saveHistory: (history: NoteHistoryEntry[]) => Promise<HistorySaveResult>
 }
 
 // Expose protected methods that allow the renderer to use
@@ -96,6 +120,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Multi-monitor display operations
   getAllDisplays: () => ipcRenderer.invoke('display:getAll'),
+  getPrimaryDisplay: () => ipcRenderer.invoke('display:getPrimary'),
   getTotalBounds: () => ipcRenderer.invoke('display:getTotalBounds'),
   clampPosition: (x: number, y: number, width: number, height: number) =>
     ipcRenderer.invoke('display:clampPosition', x, y, width, height),
@@ -138,7 +163,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Note backup operations
   exportNotes: (notes: unknown) => ipcRenderer.invoke('notes:export', notes),
-  importNotes: () => ipcRenderer.invoke('notes:import')
+  importNotes: () => ipcRenderer.invoke('notes:import'),
+
+  // Note history operations
+  loadHistory: () => ipcRenderer.invoke('history:load'),
+  saveHistory: (history: NoteHistoryEntry[]) => ipcRenderer.invoke('history:save', history)
 })
 
 // Type declarations for renderer process

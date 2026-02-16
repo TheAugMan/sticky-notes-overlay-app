@@ -4,6 +4,7 @@ import { promises as fs } from 'fs'
 import Store from 'electron-store'
 import {
   getAllDisplays,
+  getPrimaryDisplay,
   calculateTotalBounds,
   clampToDisplayBounds
 } from './display-manager'
@@ -18,8 +19,17 @@ interface NoteData {
   color: string
 }
 
+interface NoteHistoryEntry {
+  id: string
+  noteId: string
+  action: 'created' | 'updated' | 'deleted'
+  timestamp: number
+  snapshot: NoteData
+}
+
 interface StoreSchema {
   notes: NoteData[]
+  history: NoteHistoryEntry[]
   version: number
 }
 
@@ -27,6 +37,7 @@ interface StoreSchema {
 const store = new Store<StoreSchema>({
   defaults: {
     notes: [],
+    history: [],
     version: 1
   },
   migrations: {
@@ -75,6 +86,10 @@ ipcMain.on('shortcut:quit', () => {
 // Multi-monitor display handlers
 ipcMain.handle('display:getAll', () => {
   return getAllDisplays()
+})
+
+ipcMain.handle('display:getPrimary', () => {
+  return getPrimaryDisplay()
 })
 
 ipcMain.handle('display:getTotalBounds', () => {
@@ -188,6 +203,41 @@ ipcMain.handle('notes:import', async () => {
   }
 })
 
+// History persistence handlers
+ipcMain.handle('history:load', () => {
+  try {
+    const history = store.get('history', [])
+    return { success: true, data: history }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    return {
+      success: false,
+      data: [],
+      error: `Failed to load history: ${errorMessage}`
+    }
+  }
+})
+
+ipcMain.handle('history:save', (_, history: NoteHistoryEntry[]) => {
+  try {
+    // Validate history data
+    if (!Array.isArray(history)) {
+      throw new Error('History must be an array')
+    }
+
+    // Keep only last 1000 entries to prevent unlimited growth
+    const trimmedHistory = history.slice(-1000)
+    store.set('history', trimmedHistory)
+    return { success: true }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    return {
+      success: false,
+      error: `Failed to save history: ${errorMessage}`
+    }
+  }
+})
+
 /**
  * Recreate window when display configuration changes
  * (monitor added/removed, resolution changed, rotation changed)
@@ -223,8 +273,11 @@ function handleDisplayChange() {
 }
 
 function createWindow() {
+  console.log('Creating window...')
+
   // Get total bounds across all displays for multi-monitor support
   const totalBounds = calculateTotalBounds()
+  console.log('Total bounds:', totalBounds)
 
   mainWindow = new BrowserWindow({
     width: totalBounds.width,
@@ -236,11 +289,12 @@ function createWindow() {
     alwaysOnTop: true,         // Always on top (base)
     hasShadow: false,          // No window shadow
     resizable: false,          // Prevent accidental resizing
-    movable: false,            // Window locked, toolbar widget is draggable instead
+    movable: false,            // Window locked
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,         // Don't show in taskbar
+    show: false,               // Don't show yet
 
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -260,18 +314,27 @@ function createWindow() {
     })
   }
 
-  // Start with click-through enabled (smart mode will disable when hovering interactive elements)
-  mainWindow.setIgnoreMouseEvents(true, { forward: true })
+  // Start with click-through DISABLED to allow toolbar interaction
+  // Smart mode will enable it when not hovering interactive elements
+  mainWindow.setIgnoreMouseEvents(false)
 
   // Load renderer
   if (process.env['ELECTRON_RENDERER_URL']) {
     // Development: use HMR server
+    console.log('Loading URL:', process.env['ELECTRON_RENDERER_URL'])
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
     mainWindow.webContents.openDevTools({ mode: 'detach' })
   } else {
     // Production: load built files
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  // Show window when ready
+  mainWindow.once('ready-to-show', () => {
+    console.log('Window ready to show!')
+    mainWindow?.show()
+    mainWindow?.focus()
+  })
 
   mainWindow.on('closed', () => {
     mainWindow = null
@@ -288,14 +351,22 @@ function createWindow() {
 
 // Create system tray icon
 function createTray() {
+  console.log('Creating tray icon...')
+
   // Create a simple icon (1x1 transparent pixel as fallback, will use emoji-style)
   const icon = nativeImage.createEmpty()
 
-  tray = new Tray(icon)
+  try {
+    tray = new Tray(icon)
+    console.log('Tray created successfully')
 
-  // Set a visible title for the tray icon (macOS shows this as text)
-  tray.setTitle('📝')
-  tray.setToolTip('Sticky Notes Overlay')
+    // Set a visible title for the tray icon (macOS shows this as text)
+    tray.setTitle('📝')
+    tray.setToolTip('Sticky Notes Overlay')
+    console.log('Tray title and tooltip set')
+  } catch (error) {
+    console.error('Failed to create tray:', error)
+  }
 
   const contextMenu = Menu.buildFromTemplate([
     {

@@ -1,16 +1,19 @@
 .app-container {
-  width: 100vw;
-  height: 100vh;
-  background: transparent; /* Critical: maintain transparency */
+  /* Width and height set via inline styles based on total display bounds */
+  background: transparent;
   display: flex;
   flex-direction: column;
-  pointer-events: none; /* Allow click-through by default */
+  pointer-events: none; /* Allow click-through by default - children override with pointer-events: auto */
+  position: relative; /* Ensure proper stacking context */
+  overflow: visible; /* Allow notes to extend beyond visible area */
 }
 
 .content-area {
   flex: 1;
   padding: 20px;
   pointer-events: none;
+  overflow: visible; /* Allow notes to extend to all displays */
+  position: relative; /* Notes positioned relative to this */
 }
 
 /* Welcome message styles removed - no longer needed */

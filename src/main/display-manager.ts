@@ -96,6 +96,23 @@ export function isPointOnDisplay(x: number, y: number): boolean {
 }
 
 /**
+ * Get the primary display information
+ * The primary display is the one with the menu bar / taskbar
+ */
+export function getPrimaryDisplay(): DisplayInfo {
+  const display = screen.getPrimaryDisplay()
+  return {
+    id: display.id,
+    bounds: display.bounds,
+    workArea: display.workArea,
+    scaleFactor: display.scaleFactor,
+    rotation: display.rotation,
+    size: display.size,
+    workAreaSize: display.workAreaSize
+  }
+}
+
+/**
  * Clamp a position to be within display bounds
  * Prevents notes from being positioned off-screen
  */

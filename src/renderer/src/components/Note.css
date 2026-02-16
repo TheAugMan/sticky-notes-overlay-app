@@ -26,24 +26,39 @@
   gap: 8px;
 }
 
-.note-delete {
-  width: 20px;
-  height: 20px;
+.note-pin {
+  width: 24px;
+  height: 24px;
   border: none;
-  background: rgba(255, 0, 0, 0.7);
+  background: transparent;
   color: white;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s;
+  transition: all 0.2s;
 }
 
-.note-delete:hover {
-  background: rgba(255, 0, 0, 0.9);
+.note-pin:hover {
+  transform: scale(1.2);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.note-pin.pinned:hover {
+  transform: rotate(15deg) scale(1.2);
+}
+
+.note-pin.unpinned {
+  animation: pinShake 0.5s ease-in-out infinite;
+}
+
+@keyframes pinShake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-5deg); }
+  75% { transform: rotate(5deg); }
 }
 
 /* Rich text editor container takes full space */

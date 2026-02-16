@@ -1,14 +1,11 @@
 .toolbar-container {
-  position: fixed !important;
-  top: 20px !important;
-  right: 20px !important;
-  left: auto !important;
+  /* Position controlled by inline styles from React state */
   height: 50px;
   display: flex;
   align-items: center;
   flex-direction: row-reverse;
-  pointer-events: auto;
-  z-index: 9999;
+  pointer-events: auto !important;
+  z-index: 9999 !important;
 }
 
 /* Minimal trigger tab - always visible */
@@ -66,7 +63,8 @@
   pointer-events: auto;
 }
 
-.new-note-btn {
+.new-note-btn,
+.history-btn {
   padding: 6px 14px;
   border: none;
   border-radius: 6px;
@@ -79,14 +77,27 @@
   color: white;
 }
 
-.new-note-btn:hover {
+.new-note-btn:hover,
+.history-btn:hover {
   background: #F57C00;
   transform: translateY(-1px);
   box-shadow: 0 2px 8px rgba(255, 152, 0, 0.4);
 }
 
-.new-note-btn:active {
+.new-note-btn:active,
+.history-btn:active {
   transform: translateY(0);
+}
+
+.history-btn {
+  font-size: 16px;
+  padding: 6px 10px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.history-btn:hover {
+  background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
 }
 
 .quit-btn {
